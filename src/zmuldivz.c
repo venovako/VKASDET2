@@ -4,6 +4,7 @@ int main(int argc, char *argv[])
 {
   if ((argc < 2) && (argc > 4)) {
     (void)fprintf(stderr, "%s n [prec [m]]\n", *argv);
+    (void)fflush(stderr);
     return EXIT_FAILURE;
   }
   size_t n = pvn_atoz(argv[1]);
@@ -23,6 +24,7 @@ int main(int argc, char *argv[])
   int u = PVN_FABI(pvn_mpc_start,PVN_MPC_START)(&rnd, &prec, &emin, &emax);
   if (u) {
     (void)fprintf(stderr, "PVN_MPC_START=%d\n", u);
+    (void)fflush(stderr);
     return EXIT_FAILURE;
   }
   double *ar = (double*)NULL;
@@ -63,8 +65,7 @@ int main(int argc, char *argv[])
   u = PVN_FABI(pvn_ran_open,PVN_RAN_OPEN)();
   char s[26] = { '\0' };
   m = ((argc >= 4) ? pvn_atoz(argv[3]) : (size_t)1u);
-  unsigned long long T[2] = { 0ull, 0ull };
-  unsigned long long aux = 0ull;
+  long long T[2] = { 0ll, 0ll };
   for (size_t j = 0u; j < m; ++j) {
     for (size_t i = 0u; i < n; ++i) {
       do {
@@ -80,7 +81,7 @@ int main(int argc, char *argv[])
         bi[i] = PVN_FABI(pvn_ran_d,PVN_RAN_D)(&u);
       } while (!__builtin_isfinite(bi[i]));
     }
-    unsigned long long f = pvn_rdtsc_beg((unsigned*)&aux);
+    long long f = pvn_time_mono_ns();
 #ifdef __AVX512F__
     for (size_t i = 0u; i < n; i += 8u)
       PVN_FABI(pvn_zmulz,PVN_ZMULZ)((cr + i), (ci + i), (ar + i), (ai + i), (br + i), (bi + i));
@@ -88,9 +89,9 @@ int main(int argc, char *argv[])
     for (size_t i = 0u; i < n; ++i)
       pvn_zmul((cr + i), (ci + i), ar[i], ai[i], br[i], bi[i]);
 #endif /* ?__AVX512F__ */
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[0] += f;
-    f = pvn_rdtsc_beg((unsigned*)&aux);
+    f = pvn_time_mono_ns();
 #ifdef __AVX512F__
     for (size_t i = 0u; i < n; i += 8u)
       PVN_FABI(pvn_zdivz,PVN_ZDIVZ)((dr + i), (di + i), (ar + i), (ai + i), (br + i), (bi + i));
@@ -98,7 +99,7 @@ int main(int argc, char *argv[])
     for (size_t i = 0u; i < n; ++i)
       pvn_zdiv((dr + i), (di + i), ar[i], ai[i], br[i], bi[i]);
 #endif /* ?__AVX512F__ */
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[1] += f;
     const double g = (DBL_EPSILON * 0.5);
     for (size_t i = 0u; i < n; ++i) {
@@ -178,9 +179,14 @@ int main(int argc, char *argv[])
       E[5] = __builtin_fmax(E[5], ci[i]);
     }
   }
-  aux = pvn_tsc_get_freq_Hz(&aux);
-  (void)fprintf(stderr, "CPU frequency = %llu Hz\n", aux);
-  (void)printf("%10zu, %#.9LF, %#.9LF,", (n * m), pvn_tsc_sec(aux, T[0]), pvn_tsc_sec(aux, T[1]));
+  (void)printf("%10zu, ", (n * m));
+#ifndef ns
+#define ns 1000000000ll
+#endif /* !ns */
+  lldiv_t qr = lldiv(T[0], ns);
+  (void)printf("%lld.%09lld, ", qr.quot, qr.rem);
+  qr = lldiv(T[1], ns);
+  (void)printf("%lld.%09lld,", qr.quot, qr.rem);
   (void)printf("%s,", pvn_dtoa(s, E[0]));
   (void)printf("%s,", pvn_dtoa(s, E[1]));
   (void)printf("%s,", pvn_dtoa(s, E[2]));

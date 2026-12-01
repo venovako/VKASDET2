@@ -29,6 +29,7 @@ int main(int argc, char *argv[])
 {
   if ((argc < 2) && (argc > 4)) {
     (void)fprintf(stderr, "%s n [prec [m]]\n", *argv);
+    (void)fflush(stderr);
     return EXIT_FAILURE;
   }
   size_t n = pvn_atoz(argv[1]);
@@ -48,6 +49,7 @@ int main(int argc, char *argv[])
   int u = PVN_FABI(pvn_mpc_start,PVN_MPC_START)(&rnd, &prec, &emin, &emax);
   if (u) {
     (void)fprintf(stderr, "PVN_MPC_START=%d\n", u);
+    (void)fflush(stderr);
     return EXIT_FAILURE;
   }
   float *a = (float*)NULL;
@@ -98,9 +100,8 @@ int main(int argc, char *argv[])
   m = ((argc >= 4) ? pvn_atoz(argv[3]) : (size_t)1u);
   (void)printf("%10zu, ", (n * m));
   (void)fflush(stdout);
-  unsigned long long T[5] = { 0ull, 0ull, 0ull, 0ull, 0ull };
+  long long T[5] = { 0ll, 0ll, 0ll, 0ll, 0ll };
   unsigned K[4] = { 0u, 0u, 0u, 0u };
-  unsigned long long aux = 0ull;
   for (size_t j = 0u; j < m; ++j) {
     for (size_t i = 0u; i < n; ++i) {
       do {
@@ -116,18 +117,18 @@ int main(int argc, char *argv[])
         d[i] = PVN_FABI(pvn_ran_f,PVN_RAN_F)(&u);
       } while (!__builtin_isfinite(d[i]));
     }
-    unsigned long long f = pvn_rdtsc_beg((unsigned*)&aux);
+    long long f = pvn_time_mono_ns();
     for (size_t i = 0u; i < n; ++i)
       r[i] = fn1_sdet(a[i], b[i], c[i], d[i]);
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[0] += f;
     for (size_t i = 0u; i < n; ++i)
       if (!__builtin_isfinite(r[i]))
         ++(K[0]);
-    f = pvn_rdtsc_beg((unsigned*)&aux);
+    f = pvn_time_mono_ns();
     for (size_t i = 0u; i < n; ++i)
       r[i] = PVN_FABI(pvn_sdet,PVN_SDET)((a + i), (b + i), (c + i), (d + i), (x + i), (t + i));
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[1] += f;
     for (size_t i = 0u; i < n; ++i)
       if (!__builtin_isfinite(r[i]))
@@ -163,48 +164,60 @@ int main(int argc, char *argv[])
       }
     }
 #ifdef __AVX512F__
-    f = pvn_rdtsc_beg((unsigned*)&aux);
+    f = pvn_time_mono_ns();
     for (size_t i = 0u; i < n; i += 8u)
       fn8_sdet((a + i), (b + i), (c + i), (d + i), (h + i));
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[2] += f;
-    f = pvn_rdtsc_beg((unsigned*)&aux);
+    f = pvn_time_mono_ns();
     for (size_t i = 0u; i < n; i += 16u)
       fn16_sdet((a + i), (b + i), (c + i), (d + i), (h + i));
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[3] += f;
-    f = pvn_rdtsc_beg((unsigned*)&aux);
+    f = pvn_time_mono_ns();
     for (size_t i = 0u; i < n; i += 16u)
       K[2] += (unsigned)PVN_FABI(pvn_zdetf,PVN_ZDETF)((a + i), (b + i), (c + i), (d + i), (z + i), (v + i), (h + i));
-    f = pvn_rdtsc_end((unsigned*)&aux) - f;
+    f = pvn_time_mono_ns() - f;
     T[4] += f;
     for (size_t i = 0u; i < n; ++i) {
       if (x[i] != z[i]) {
         (void)fprintf(stderr, "x %s ", pvn_stoa(s, x[i]));
         (void)fprintf(stderr, "z %s\n", pvn_stoa(s, z[i]));
+        (void)fflush(stderr);
         ++(K[3]);
         continue;
       }
       if (t[i] != v[i]) {
         (void)fprintf(stderr, "t %d v %d\n", t[i], v[i]);
+        (void)fflush(stderr);
         ++(K[3]);
         continue;
       }
       if (r[i] != h[i]) {
         (void)fprintf(stderr, "r %s ", pvn_stoa(s, r[i]));
         (void)fprintf(stderr, "h %s\n", pvn_stoa(s, h[i]));
+        (void)fflush(stderr);
         ++(K[3]);
         continue;
       }
     }
 #endif /* __AVX512F__ */
   }
-  aux = pvn_tsc_get_freq_Hz(&aux);
-  (void)fprintf(stderr, "CPU frequency = %llu Hz\n", aux);
-  (void)printf("%#.9LF, %u, %#.9LF, %u,", pvn_tsc_sec(aux, T[0]), K[0], pvn_tsc_sec(aux, T[1]), K[1]);
+#ifndef ns
+#define ns 1000000000ll
+#endif /* !ns */
+  lldiv_t qr = lldiv(T[0], ns);
+  (void)printf("%lld.%09lld, %u, ", qr.quot, qr.rem, K[0]);
+  qr = lldiv(T[1], ns);
+  (void)printf("%lld.%09lld, %u,", qr.quot, qr.rem, K[1]);
   (void)printf("%s,", pvn_stoa(s, e));
   (void)printf("%s, ", pvn_stoa(s, E));
-  (void)printf("%#.9LF, %#.9LF, %#.9LF, %u, %u\n", pvn_tsc_sec(aux, T[2]), pvn_tsc_sec(aux, T[3]), pvn_tsc_sec(aux, T[4]), K[2], K[3]);
+  qr = lldiv(T[2], ns);
+  (void)printf("%lld.%09lld, ", qr.quot, qr.rem);
+  qr = lldiv(T[3], ns);
+  (void)printf("%lld.%09lld, ", qr.quot, qr.rem);
+  qr = lldiv(T[4], ns);
+  (void)printf("%lld.%09lld, %u, %u\n", qr.quot, qr.rem, K[2], K[3]);
   (void)fflush(stdout);
   u = PVN_FABI(pvn_ran_close,PVN_RAN_CLOSE)(&u);
   mpfr_clear(mx);
