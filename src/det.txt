@@ -1,13 +1,13 @@
-∑ is over ??? single precision runs
+∑ is over 180 single precision runs
 
 "AVG∑MAX", "N", "sdetsAVG", "infs∑", "SDETsAVG", "INFS∑", "MAXRELERRepsMAX", "ydetfsAVG", "zdetfsAVG", "ZDETFsAVG"
-0, 1073741824, 
-infs∑ / INFS∑ = 
-INFS∑ / infs∑ = 
+0, 1073741824, 1.917944454, 45706674198, 31.997791087, 45704779650, 1.998856544, 0.576366514, 0.614459036, 0.830294549
+infs∑ / INFS∑ = 1.00004145186
+INFS∑ / infs∑ = 0.999958549861
 
-∑ is over ??? double precision runs
+∑ is over 179 double precision runs
 
 "AVG∑MAX", "N", "ddetsAVG", "infs∑", "DDETsAVG", "INFS∑", "MAXRELERRepsMAX", "ydetsAVG", "zdetsAVG", "ZDETsAVG"
-0, 1073741824, 
-infs∑ / INFS∑ = 
-INFS∑ / infs∑ = 
+0, 1073741824, 2.066011858, 45097255981, 32.743241834, 45097226783, 1.99843541153227067, 1.167254101, 1.243680202, 1.467227299
+infs∑ / INFS∑ = 1.00000064745
+INFS∑ / infs∑ = 0.999999352555
